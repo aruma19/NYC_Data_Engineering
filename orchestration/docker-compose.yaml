@@ -1,0 +1,195 @@
+# =============================================================================
+# NYC Taxi Data Platform - seluruh stack lokal
+#
+#   cd orchestration
+#   docker compose up -d --build                 # stack inti
+#   docker compose --profile bi up -d --build    # + Superset (dashboard)
+#
+# UI:
+#   Airflow        http://localhost:8080   (admin / admin)
+#   HDFS NameNode  http://localhost:9870
+#   HiveServer2    http://localhost:10002
+#   MailHog        http://localhost:8025   (email alert masuk ke sini)
+#   Superset       http://localhost:8088   (admin / admin, profile "bi")
+# =============================================================================
+
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: nyc-taxi-airflow:latest
+  env_file:
+    - ../.env
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+    AIRFLOW__CORE__DAGS_FOLDER: /opt/project/orchestration/dags
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    # Batasi task paralel: tiap task menyalakan Spark (butuh RAM)
+    AIRFLOW__CORE__PARALLELISM: "2"
+    AIRFLOW__WEBSERVER__SECRET_KEY: "ganti-dengan-random-string"
+    AIRFLOW__SMTP__SMTP_HOST: mailhog
+    AIRFLOW__SMTP__SMTP_PORT: "1025"
+    AIRFLOW__SMTP__SMTP_STARTTLS: "false"
+    AIRFLOW__SMTP__SMTP_SSL: "false"
+    AIRFLOW__SMTP__SMTP_MAIL_FROM: airflow@nyc-pipeline.local
+    PYTHONPATH: /opt/project
+    PROJECT_DIR: /opt/project
+    PIPELINE_DB_DSN: postgresql://pipeline:pipeline@postgres:5432/pipeline
+    GOOGLE_APPLICATION_CREDENTIALS: /opt/project/secrets/gcp-key.json
+    GX_ANALYTICS_ENABLED: "false"
+  volumes:
+    - ..:/opt/project
+    - airflow_logs:/opt/airflow/logs
+  user: "${AIRFLOW_UID:-50000}:0"
+  depends_on: &airflow-depends
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      retries: 10
+
+  # ---------------------------------------------------------------- HDFS ----
+  namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    hostname: namenode
+    environment:
+      CLUSTER_NAME: nyc-taxi
+    env_file: hadoop.env
+    ports:
+      - "9870:9870"
+      - "9000:9000"
+    volumes:
+      - hdfs_namenode:/hadoop/dfs/name
+
+  datanode:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    hostname: datanode
+    environment:
+      SERVICE_PRECONDITION: "namenode:9870"
+    env_file: hadoop.env
+    ports:
+      - "9864:9864"
+    volumes:
+      - hdfs_datanode:/hadoop/dfs/data
+    depends_on:
+      - namenode
+
+  # ---------------------------------------------------------------- HIVE ----
+  hive-metastore:
+    build: ./hive
+    image: nyc-taxi-hive:3.1.3
+    hostname: hive-metastore
+    environment:
+      SERVICE_NAME: metastore
+      DB_DRIVER: postgres
+      SERVICE_OPTS: >-
+        -Djavax.jdo.option.ConnectionDriverName=org.postgresql.Driver
+        -Djavax.jdo.option.ConnectionURL=jdbc:postgresql://postgres:5432/metastore
+        -Djavax.jdo.option.ConnectionUserName=hive
+        -Djavax.jdo.option.ConnectionPassword=hive
+        -Dfs.defaultFS=hdfs://namenode:9000
+    ports:
+      - "9083:9083"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      namenode:
+        condition: service_started
+
+  hiveserver2:
+    image: nyc-taxi-hive:3.1.3
+    hostname: hiveserver2
+    environment:
+      SERVICE_NAME: hiveserver2
+      IS_RESUME: "true"
+      SERVICE_OPTS: >-
+        -Dhive.metastore.uris=thrift://hive-metastore:9083
+        -Dfs.defaultFS=hdfs://namenode:9000
+    ports:
+      - "10000:10000"
+      - "10002:10002"
+    depends_on:
+      - hive-metastore
+
+  # ------------------------------------------------------------- AIRFLOW ----
+  airflow-init:
+    <<: *airflow-common
+    command: version
+    environment:
+      <<: *airflow-env
+      _AIRFLOW_DB_MIGRATE: "true"
+      _AIRFLOW_WWW_USER_CREATE: "true"
+      _AIRFLOW_WWW_USER_USERNAME: admin
+      _AIRFLOW_WWW_USER_PASSWORD: admin
+
+  airflow-webserver:
+    <<: *airflow-common
+    command: webserver
+    ports:
+      - "8080:8080"
+    depends_on:
+      <<: *airflow-depends
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    # Spark jalan di sini (LocalExecutor menjalankan task di container scheduler)
+    depends_on:
+      <<: *airflow-depends
+      airflow-init:
+        condition: service_completed_successfully
+      namenode:
+        condition: service_started
+      hive-metastore:
+        condition: service_started
+
+  # --------------------------------------------------------------- ALERT ----
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    ports:
+      - "8025:8025"
+
+  # ------------------------------------------------------------------ BI ----
+  superset:
+    profiles: ["bi"]
+    build: ./superset
+    image: nyc-taxi-superset:4.1.1
+    environment:
+      SUPERSET_SECRET_KEY: "ganti-dengan-random-string-panjang"
+    command: >
+      bash -c "superset db upgrade &&
+               (superset fab create-admin --username admin --firstname Admin --lastname User
+                 --email admin@example.com --password admin || true) &&
+               superset init &&
+               superset run -h 0.0.0.0 -p 8088 --with-threads"
+    ports:
+      - "8088:8088"
+    volumes:
+      - superset_home:/app/superset_home
+    depends_on:
+      - hiveserver2
+
+volumes:
+  postgres_data:
+  hdfs_namenode:
+  hdfs_datanode:
+  airflow_logs:
+  superset_home:

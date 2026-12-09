@@ -1,0 +1,5 @@
+# File dipakai di dalam container Linux: paksa line ending LF
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.parquet binary

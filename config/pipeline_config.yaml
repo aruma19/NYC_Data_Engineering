@@ -1,0 +1,157 @@
+# =============================================================================
+# Konfigurasi utama pipeline NYC Taxi
+# -----------------------------------------------------------------------------
+# Semua hal yang "berbeda per sumber data" ditaruh di sini, BUKAN di kode.
+# Kode di src/ bersifat generik: dia membaca file ini lalu memproses
+# yellow / green / fhv / hvfhv dengan logika yang sama.
+# =============================================================================
+
+hdfs:
+  # Alamat NameNode HDFS (nama service di docker-compose)
+  uri: "hdfs://namenode:9000"
+  stg_root: "/nyc/stg"
+  bronze_root: "/nyc/bronze"
+  silver_root: "/nyc/silver"
+  gold_root: "/nyc/gold"
+
+hive:
+  metastore_uri: "thrift://hive-metastore:9083"
+  database: "nyc_gold"
+
+control_table:
+  # Dibaca dari environment variable supaya password tidak masuk git
+  dsn_env: "PIPELINE_DB_DSN"
+  # Run yang statusnya 'started' lebih lama dari ini dianggap macet (stale)
+  stale_timeout_minutes: 180
+  # Peringatan volume: jumlah baris beda > 50% dari rata-rata 7 run terakhir
+  volume_tolerance_pct: 50
+
+bigquery:
+  project_env: "GCP_PROJECT_ID"       # project untuk billing query
+  dataset: "bigquery-public-data.new_york_taxi_trips"
+  zone_table: "taxi_zone_geom"
+
+# Fallback kalau tabel zona di BigQuery tidak bisa dibaca
+zone_lookup_csv_url: "https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv"
+
+# -----------------------------------------------------------------------------
+# Definisi sumber data
+#   source_type : bigquery  -> ambil dari BigQuery public dataset
+#                 tlc_parquet -> download file parquet resmi TLC
+#                 (HV-FHV / Uber-Lyft TIDAK tersedia di BigQuery public dataset)
+#   table       : nama tabel, {year} diganti tahun dari loading month
+#   start_month : bulan pertama yang dimuat kalau control table masih kosong
+#   service_type_key : surrogate key tetap untuk service_type_dim
+# -----------------------------------------------------------------------------
+sources:
+  yellow:
+    service_type_key: 1
+    description: "Yellow Taxi (medallion, street-hail di seluruh NYC)"
+    source_type: bigquery
+    table: "tlc_yellow_trips_{year}"
+    start_month: "2022-01"
+  green:
+    service_type_key: 2
+    description: "Green Taxi (boro taxi, street-hail di luar Manhattan inti)"
+    source_type: bigquery
+    table: "tlc_green_trips_{year}"
+    start_month: "2022-01"
+  fhv:
+    service_type_key: 3
+    description: "For-Hire Vehicle (livery / black car tradisional)"
+    source_type: bigquery
+    table: "tlc_fhv_trips_{year}"
+    start_month: "2017-01"
+  hvfhv:
+    service_type_key: 4
+    description: "High-Volume FHV (Uber, Lyft, Via, Juno)"
+    source_type: tlc_parquet
+    url: "https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_{month}.parquet"
+    start_month: "2022-01"
+
+# -----------------------------------------------------------------------------
+# Kolom kanonik (nama standar yang dipakai di Silver & Gold)
+#   type       : tipe Spark target
+#   candidates : nama-nama kolom yang mungkin dipakai di sumber
+#                (BigQuery pakai snake_case, file TLC pakai CamelCase)
+#   required   : true  -> kalau kolom tidak ada sama sekali di sumber, gagal
+#                false -> kalau tidak ada, diisi NULL
+#   fill_zero  : nilai NULL diisi 0 (untuk biaya opsional)
+# -----------------------------------------------------------------------------
+columns:
+  taxi: &taxi_columns
+    vendor_id:             {type: int,       candidates: [vendor_id, VendorID]}
+    pickup_datetime:       {type: timestamp, candidates: [pickup_datetime, tpep_pickup_datetime, lpep_pickup_datetime], required: true}
+    dropoff_datetime:      {type: timestamp, candidates: [dropoff_datetime, tpep_dropoff_datetime, lpep_dropoff_datetime], required: true}
+    passenger_count:       {type: int,       candidates: [passenger_count]}
+    trip_distance:         {type: double,    candidates: [trip_distance], required: true}
+    rate_code_id:          {type: int,       candidates: [rate_code, RatecodeID, rate_code_id]}
+    store_and_fwd_flag:    {type: string,    candidates: [store_and_fwd_flag]}
+    payment_type:          {type: int,       candidates: [payment_type]}
+    fare_amount:           {type: double,    candidates: [fare_amount], required: true}
+    extra:                 {type: double,    candidates: [extra], fill_zero: true}
+    mta_tax:               {type: double,    candidates: [mta_tax], fill_zero: true}
+    tip_amount:            {type: double,    candidates: [tip_amount], fill_zero: true}
+    tolls_amount:          {type: double,    candidates: [tolls_amount], fill_zero: true}
+    improvement_surcharge: {type: double,    candidates: [imp_surcharge, improvement_surcharge], fill_zero: true}
+    congestion_surcharge:  {type: double,    candidates: [congestion_surcharge], fill_zero: true}
+    airport_fee:           {type: double,    candidates: [airport_fee, Airport_fee], fill_zero: true}
+    total_amount:          {type: double,    candidates: [total_amount], required: true}
+    pu_location_id:        {type: int,       candidates: [pickup_location_id, PULocationID], required: true}
+    do_location_id:        {type: int,       candidates: [dropoff_location_id, DOLocationID], required: true}
+
+  yellow:
+    <<: *taxi_columns
+
+  green:
+    <<: *taxi_columns
+    ehail_fee:             {type: double,    candidates: [ehail_fee], fill_zero: true}
+    trip_type:             {type: int,       candidates: [trip_type]}
+
+  fhv:
+    dispatching_base_num:  {type: string,    candidates: [dispatching_base_num], required: true}
+    pickup_datetime:       {type: timestamp, candidates: [pickup_datetime], required: true}
+    dropoff_datetime:      {type: timestamp, candidates: [dropoff_datetime, dropOff_datetime]}
+    pu_location_id:        {type: int,       candidates: [pickup_location_id, PUlocationID, PULocationID]}
+    do_location_id:        {type: int,       candidates: [dropoff_location_id, DOlocationID, DOLocationID]}
+    sr_flag:               {type: int,       candidates: [sr_flag, SR_Flag, shared_ride_flag]}
+    affiliated_base_num:   {type: string,    candidates: [affiliated_base_num, affiliated_base_number, Affiliated_base_number]}
+
+  hvfhv:
+    hvfhs_license_num:     {type: string,    candidates: [hvfhs_license_num], required: true}
+    dispatching_base_num:  {type: string,    candidates: [dispatching_base_num]}
+    originating_base_num:  {type: string,    candidates: [originating_base_num]}
+    request_datetime:      {type: timestamp, candidates: [request_datetime]}
+    on_scene_datetime:     {type: timestamp, candidates: [on_scene_datetime]}
+    pickup_datetime:       {type: timestamp, candidates: [pickup_datetime], required: true}
+    dropoff_datetime:      {type: timestamp, candidates: [dropoff_datetime], required: true}
+    pu_location_id:        {type: int,       candidates: [PULocationID, pickup_location_id], required: true}
+    do_location_id:        {type: int,       candidates: [DOLocationID, dropoff_location_id], required: true}
+    trip_miles:            {type: double,    candidates: [trip_miles], required: true}
+    trip_time:             {type: long,      candidates: [trip_time], required: true}
+    base_passenger_fare:   {type: double,    candidates: [base_passenger_fare], required: true}
+    tolls:                 {type: double,    candidates: [tolls], fill_zero: true}
+    bcf:                   {type: double,    candidates: [bcf], fill_zero: true}
+    sales_tax:             {type: double,    candidates: [sales_tax], fill_zero: true}
+    congestion_surcharge:  {type: double,    candidates: [congestion_surcharge], fill_zero: true}
+    airport_fee:           {type: double,    candidates: [airport_fee], fill_zero: true}
+    tips:                  {type: double,    candidates: [tips], fill_zero: true}
+    driver_pay:            {type: double,    candidates: [driver_pay], required: true}
+    shared_request_flag:   {type: string,    candidates: [shared_request_flag]}
+    shared_match_flag:     {type: string,    candidates: [shared_match_flag]}
+    wav_request_flag:      {type: string,    candidates: [wav_request_flag]}
+
+# -----------------------------------------------------------------------------
+# Batas-batas aturan bisnis (dipakai transformasi Silver & GX gate)
+# -----------------------------------------------------------------------------
+rules:
+  max_trip_hours: 24          # trip lebih dari 24 jam dianggap tidak wajar
+  max_trip_distance: 500      # mil
+  max_speed_mph: 100          # kecepatan rata-rata di atas ini = data rusak
+  max_passenger_count: 9
+  min_location_id: 1
+  max_location_id: 265
+  valid_rate_codes: [1, 2, 3, 4, 5, 6, 99]
+  valid_payment_types: [0, 1, 2, 3, 4, 5, 6]
+  valid_trip_types: [1, 2]
+  valid_hvfhs_licenses: [HV0002, HV0003, HV0004, HV0005]
