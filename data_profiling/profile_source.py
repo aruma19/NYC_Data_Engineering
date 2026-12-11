@@ -54,7 +54,7 @@ def profile(service: str, month: str) -> Path:
             f"{stats.get(f'{f.name}__min', '')} | {stats.get(f'{f.name}__max', '')} | "
             f"{stats[f'{f.name}__distinct']:,} |"
         )
-printf("") 
+printf("")   
     classified = classify(standardize(raw, service, month), build_rules(service, month))
     violations = rule_counts(classified)
     bad_rows = classified.where(F.size("_failed_rules") > 0).count()
