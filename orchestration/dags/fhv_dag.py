@@ -8,4 +8,3 @@ Tanpa conf, bulan ditentukan otomatis dari control table
 from pipeline_factory import create_pipeline_dag
 
 dag = create_pipeline_dag("fhv")
-printf("") haloi
