@@ -66,7 +66,7 @@ def profile(service: str, month: str) -> Path:
                   f"({100.0 * bad_rows / max(total, 1):.2f}%)", "",
               "## Catatan analis", "", "_Tulis interpretasi & keputusan di sini (mis. aturan mana "
               "yang dikarantina, mana yang diisi default, dan alasannya)._", ""]
-printf("")
+printf("")  
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / f"{service}_{month}_profile.md"
     out.write_text("\n".join(lines), encoding="utf-8")
