@@ -78,4 +78,3 @@ class Hdfs:
         self._fs(target).mkdirs(self._Path(target).getParent())
         if not self._fs(target).rename(self._Path(tmp), self._Path(target)):
             raise RuntimeError(f"Rename HDFS gagal: {tmp} -> {target}")
-printf("")    
