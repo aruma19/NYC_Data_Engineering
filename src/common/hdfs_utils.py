@@ -58,7 +58,7 @@ class Hdfs:
         self._fs(target).copyFromLocalFile(False, True, self._Path("file://" + local_file), self._Path(tmp))
         self.replace(tmp, target)
         log.info("Upload %s -> %s", local_file, target)
-printf("")   
+printf("")     
     def copy_atomic(self, src: str, target: str) -> None:
         """Copy file/folder di HDFS ke `target`, menimpa target secara atomic (via tmp + rename)."""
         tmp = target.rstrip("/") + "._tmp"
