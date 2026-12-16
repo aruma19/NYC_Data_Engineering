@@ -187,6 +187,13 @@ services:
     depends_on:
       - hiveserver2
 
+# Nama network tanpa underscore. Default Compose "orchestration_default" membuat
+# reverse-DNS container jadi "...-1.orchestration_default", dan Java (Hive)
+# menolak underscore di hostname URI -> HiveServer2 gagal konek ke metastore.
+networks:
+  default:
+    name: nyc-net
+
 volumes:
   postgres_data:
   hdfs_namenode:
