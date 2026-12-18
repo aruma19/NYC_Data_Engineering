@@ -1,11 +1,12 @@
 """
 FILE   : src/ingestion/tlc_downloader.py
 FUNGSI : Download file Parquet resmi TLC (NYC Taxi & Limousine Commission).
-DIPAKAI: extract_to_stg.py untuk sumber 'hvfhv' (source_type: tlc_parquet),
+DIPAKAI: extract_to_stg.py untuk sumber 'fhv' dan 'hvfhv' (source_type: tlc_parquet),
          zone_dim.py sebagai cadangan (fallback) tabel zona.
 
-HV-FHV (Uber/Lyft) TIDAK tersedia di BigQuery public dataset, jadi untuk
-sumber ini kita ambil langsung dari CloudFront TLC.
+HV-FHV (Uber/Lyft) TIDAK tersedia di BigQuery public dataset, dan FHV di
+BigQuery hanya sampai 2017, jadi kedua sumber ini diambil langsung dari
+CloudFront TLC.
 """
 from __future__ import annotations
 
@@ -35,7 +36,7 @@ def extract_month(service: str, month: str, local_path: str, max_rows: int | Non
     """Download file bulanan TLC ke `local_path`. Interface sama dengan bigquery_extractor.extract_month.
 
     Parameter:
-        service    : 'hvfhv'
+        service    : 'fhv' / 'hvfhv'
         month      : 'YYYY-MM' (dipasang ke URL di config)
         local_path : path file Parquet tujuan
         max_rows   : kalau diisi, file dipotong jadi N baris pertama (mode development)

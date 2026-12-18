@@ -1,0 +1,9 @@
+{
+  "dispatching_base_num": "string",
+  "pickup_datetime": "timestamp_ntz",
+  "dropOff_datetime": "timestamp_ntz",
+  "PUlocationID": "double",
+  "DOlocationID": "double",
+  "SR_Flag": "int",
+  "Affiliated_base_number": "string"
+}

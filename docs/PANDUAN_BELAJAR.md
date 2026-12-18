@@ -155,7 +155,7 @@ Auto-increment memberi id berbeda setiap run, jadi tidak idempotent. Selain itu,
 Schema gate mendeteksi kolom hilang, kolom baru, dan perubahan tipe, lalu menghentikan pipeline sebelum transformasi. Kalau perubahannya sah, kontrak diperbarui dengan versi baru dan alasannya di git. Kalau tidak sah, dikembalikan ke pemilik data.
 
 **"Kenapa Uber/Lyft tidak dari BigQuery?"**
-Data HV-FHV tidak ada di BigQuery public dataset, jadi diambil dari file resmi TLC. Arsitekturnya mendukung dua jenis sumber lewat `source_type` di config.
+Data HV-FHV tidak ada di BigQuery public dataset, jadi diambil dari file resmi TLC. FHV juga diambil dari TLC karena di BigQuery hanya tersedia sampai 2017, sedangkan layanan lain dimuat mulai 2022. Arsitekturnya mendukung dua jenis sumber lewat `source_type` di config.
 
 **"Bisakah menghitung waktu idle driver?"**
 Tidak secara langsung, karena data tidak punya ID driver. Yang dipakai adalah proxy `net_supply = dropoff - pickup` per zona per jam, dengan asumsi dan keterbatasan yang didokumentasikan di `business_docs/business_context.md`. Menyebutkan keterbatasan seperti ini menunjukkan kamu paham datanya, bukan sekadar menjalankan kode.

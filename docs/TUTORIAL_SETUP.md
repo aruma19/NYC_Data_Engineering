@@ -176,7 +176,7 @@ Buka browser Windows ke **http://localhost:8080**, login `admin` / `admin`.
    → **Trigger**.
 3. Buka tab **Graph** untuk melihat task berjalan satu per satu: `start_run → extract_to_stg → load_bronze → schema_contract_gate → silver_transform → gx_quality_gate → load_gold → register_hive_partitions → mark_success`.
 4. Kalau ada kotak merah: klik kotaknya → **Logs** untuk membaca error-nya. Setelah diperbaiki, klik kotak itu → **Clear** untuk menjalankannya ulang.
-5. Ulangi untuk `nyc_green_pipeline`, `nyc_fhv_pipeline` (pakai `{"month": "2017-01"}`), dan `nyc_hvfhv_pipeline`.
+5. Ulangi untuk `nyc_green_pipeline`, `nyc_fhv_pipeline`, dan `nyc_hvfhv_pipeline` (semuanya `{"month": "2022-01"}`). FHV dan HV-FHV diunduh otomatis dari website TLC, tidak perlu download manual.
 
 **Alternatif lewat terminal:**
 ```bash

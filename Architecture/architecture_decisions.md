@@ -20,13 +20,14 @@ Setiap keputusan ditulis dengan format: **Konteks → Keputusan → Alasan → K
 
 ---
 
-## ADR-02: Sumber data dari BigQuery public dataset (+ TLC untuk HV-FHV)
+## ADR-02: Sumber data dari BigQuery public dataset (+ TLC untuk FHV dan HV-FHV)
 
-**Konteks.** Mentor meminta data diambil dari BigQuery dataset. Tabel `bigquery-public-data.new_york_taxi_trips.tlc_*_trips_<tahun>` berisi Yellow, Green, dan FHV. Data HV-FHV (Uber/Lyft) tidak tersedia di sana.
+**Konteks.** Mentor meminta data diambil dari BigQuery dataset, tapi tidak mewajibkan semuanya dari sana. Tabel `bigquery-public-data.new_york_taxi_trips.tlc_*_trips_<tahun>` berisi Yellow dan Green (sampai 2023), serta FHV yang **hanya sampai 2017**. Data HV-FHV (Uber/Lyft) tidak tersedia sama sekali.
 
 **Keputusan.**
-- Yellow, Green, dan FHV diambil dari BigQuery.
-- HV-FHV diunduh dari file Parquet resmi TLC.
+- Yellow dan Green diambil dari BigQuery, mulai 2022-01.
+- FHV dan HV-FHV diunduh dari file Parquet resmi TLC, juga mulai 2022-01, supaya keempat layanan mencakup periode yang sama dan bisa dibandingkan.
+- Sumber per layanan dipilih lewat `source_type` di config (`bigquery` / `tlc_parquet`), jadi pindah sumber tidak perlu mengubah kode.
 - Ekstraksi membaca schema tabel dulu (gratis), lalu memfilter satu bulan. Filter memakai `data_file_year/month` kalau kolomnya ada; kalau tidak, memakai `DATE(pickup_datetime)`.
 - Hasil query di-stream per halaman ke Parquet.
 

@@ -38,7 +38,8 @@ zone_lookup_csv_url: "https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_looku
 # Definisi sumber data
 #   source_type : bigquery  -> ambil dari BigQuery public dataset
 #                 tlc_parquet -> download file parquet resmi TLC
-#                 (HV-FHV / Uber-Lyft TIDAK tersedia di BigQuery public dataset)
+#                 (HV-FHV / Uber-Lyft TIDAK tersedia di BigQuery public dataset,
+#                  FHV hanya tersedia s/d 2017 di BigQuery)
 #   table       : nama tabel, {year} diganti tahun dari loading month
 #   start_month : bulan pertama yang dimuat kalau control table masih kosong
 #   service_type_key : surrogate key tetap untuk service_type_dim
@@ -59,9 +60,14 @@ sources:
   fhv:
     service_type_key: 3
     description: "For-Hire Vehicle (livery / black car tradisional)"
-    source_type: bigquery
-    table: "tlc_fhv_trips_{year}"
-    start_month: "2017-01"
+    # BigQuery hanya punya FHV 2015-2017 (tlc_fhv_trips_2015..2017), sedangkan
+    # Yellow/Green/HV-FHV dimuat mulai 2022. Supaya keempat layanan bisa
+    # dibandingkan pada periode yang sama, FHV diambil dari file resmi TLC.
+    # Untuk kembali ke BigQuery: source_type: bigquery, table: "tlc_fhv_trips_{year}",
+    # start_month: "2017-01".
+    source_type: tlc_parquet
+    url: "https://d37ci6vzurychx.cloudfront.net/trip-data/fhv_tripdata_{month}.parquet"
+    start_month: "2022-01"
   hvfhv:
     service_type_key: 4
     description: "High-Volume FHV (Uber, Lyft, Via, Juno)"

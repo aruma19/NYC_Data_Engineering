@@ -16,7 +16,7 @@
 - **FHV tidak punya data tarif** sama sekali, jadi hanya bisa menjawab pertanyaan "di mana" dan "kapan".
 - **FHV sering tanpa lokasi pickup.** Baris itu tetap masuk `trip_fact` dengan `zone_key = -1`, tapi tidak muncul di peta.
 - **Green Taxi tidak punya kolom airport_fee.** Flag bandara diturunkan dari zona (EWR, JFK, LGA).
-- **HV-FHV tidak tersedia di BigQuery public dataset**, jadi diambil dari file resmi TLC.
+- **HV-FHV tidak tersedia di BigQuery public dataset, dan FHV di sana hanya sampai 2017**, jadi keduanya diambil dari file resmi TLC agar periodenya sama dengan Yellow/Green (mulai 2022).
 
 ## Ruang lingkup
 - **Masuk**: Yellow, Green, FHV, dan HV-FHV; batch bulanan; dashboard 1–4; laporan kualitas data dari quarantine.

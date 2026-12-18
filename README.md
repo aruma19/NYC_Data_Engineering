@@ -1,6 +1,6 @@
 # NYC Taxi Data Platform (End to End)
 
-Batch data platform untuk data perjalanan NYC TLC: **Yellow Taxi, Green Taxi, FHV, dan High-Volume FHV (Uber/Lyft)**. Data diambil dari **BigQuery public dataset**, diproses berlapis (STG → Bronze → Silver → Gold) di **HDFS** memakai **Apache Spark**, divalidasi dengan **schema contract** dan **Great Expectations**, diorkestrasi **Airflow**, didaftarkan ke **Hive Metastore**, lalu ditampilkan lewat **Superset**.
+Batch data platform untuk data perjalanan NYC TLC: **Yellow Taxi, Green Taxi, FHV, dan High-Volume FHV (Uber/Lyft)**. Yellow dan Green diambil dari **BigQuery public dataset**, sedangkan FHV dan HV-FHV dari file Parquet resmi TLC (FHV di BigQuery hanya sampai 2017, HV-FHV tidak ada), lalu diproses berlapis (STG → Bronze → Silver → Gold) di **HDFS** memakai **Apache Spark**, divalidasi dengan **schema contract** dan **Great Expectations**, diorkestrasi **Airflow**, didaftarkan ke **Hive Metastore**, lalu ditampilkan lewat **Superset**.
 
 > Baru pertama kali melihat project ini? Baca dulu **[docs/PANDUAN_BELAJAR.md](docs/PANDUAN_BELAJAR.md)**. Panduan itu menjelaskan setiap konsep dari nol.
 
@@ -11,9 +11,9 @@ Batch data platform untuk data perjalanan NYC TLC: **Yellow Taxi, Green Taxi, FH
 ┌───────────────┐   ┌──────┐   ┌────────┐  schema   ┌────────┐   GX    ┌──────────────┐   ┌───────────────┐
 │ BigQuery      │──▶│ STG  │──▶│ Bronze │─contract─▶│ Silver │─gate───▶│ Gold         │──▶│ Hive Metastore│
 │  yellow/green │   │ file │   │ mentah │   gate    │ bersih │         │ facts + dims │   │ (partisi)     │
-│  /fhv         │   │ asli │   │ /bulan │           └───┬────┘         │ star schema  │   └──────┬────────┘
+│               │   │ asli │   │ /bulan │           └───┬────┘         │ star schema  │   └──────┬────────┘
 │ TLC parquet   │   └──────┘   └────────┘               │ quarantine   └──────────────┘          ▼
-│  hvfhv        │                                   ┌───▼────┐                            ┌───────────┐
+│  fhv/hvfhv    │                                   ┌───▼────┐                            ┌───────────┐
 └───────────────┘                                   │ Error  │                            │ Superset  │
                                                     └────────┘                            │ 4 dashboard│
  Airflow: 1 DAG per sumber, batch bulanan, gate gagal = stop + email alert                └───────────┘

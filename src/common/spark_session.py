@@ -30,6 +30,15 @@ def get_spark(app_name: str, hive: bool = False) -> SparkSession:
                      SPARK_SHUFFLE_PARTITIONS (default 16).
     """
     cfg = load_config()
+    if hive:
+        # Setting Hive (catalogImplementation, warehouse.dir) adalah konfigurasi
+        # STATIS: tidak berlaku kalau session tanpa Hive sudah terlanjur dibuat di
+        # proses yang sama (mis. perintah `dims`: build_dims lalu register_dims).
+        # Tanpa ini warehouse jatuh ke folder lokal ./spark-warehouse dan
+        # CREATE DATABASE gagal. Jadi session lama dihentikan dulu.
+        active = SparkSession.getActiveSession()
+        if active is not None and active.conf.get("spark.sql.catalogImplementation", "in-memory") != "hive":
+            active.stop()
     builder = (
         SparkSession.builder.appName(app_name)
         .master(os.environ.get("SPARK_MASTER", "local[*]"))
@@ -40,6 +49,8 @@ def get_spark(app_name: str, hive: bool = False) -> SparkSession:
         .config("spark.sql.parquet.compression.codec", "snappy")
         .config("spark.sql.shuffle.partitions", os.environ.get("SPARK_SHUFFLE_PARTITIONS", "16"))
         .config("spark.hadoop.fs.defaultFS", cfg["hdfs"]["uri"])
+        # Warehouse selalu di HDFS, tidak pernah di folder project (/mnt/e, NTFS)
+        .config("spark.sql.warehouse.dir", cfg["hdfs"]["uri"] + "/user/hive/warehouse")
         # Datanode diakses lewat hostname docker, bukan IP internal
         .config("spark.hadoop.dfs.client.use.datanode.hostname", "true")
         .config("spark.ui.showConsoleProgress", "false")
@@ -48,7 +59,6 @@ def get_spark(app_name: str, hive: bool = False) -> SparkSession:
         builder = (
             builder.config("spark.sql.catalogImplementation", "hive")
             .config("spark.hadoop.hive.metastore.uris", cfg["hive"]["metastore_uri"])
-            .config("spark.sql.warehouse.dir", cfg["hdfs"]["uri"] + "/user/hive/warehouse")
             .enableHiveSupport()
         )
     spark = builder.getOrCreate()
