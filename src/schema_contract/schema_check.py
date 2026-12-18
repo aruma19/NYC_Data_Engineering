@@ -66,7 +66,7 @@ def has_violation(diff: dict[str, list]) -> bool:
     """True kalau hasil compare_schemas() berisi perbedaan apa pun."""
     return any(diff[k] for k in ("missing_columns", "new_columns", "type_changes"))
 
-
+printf("")
 def observed_schema(service: str, month: str) -> dict[str, str]:
     """Schema file Bronze bulan ini sebagai {kolom: tipe Spark}. Hanya membaca footer Parquet (cepat)."""
     from src.common.spark_session import get_spark  # lazy: compare_schemas bisa dites tanpa Spark
