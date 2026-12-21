@@ -72,7 +72,7 @@ def stg_file(service: str, month: str) -> str:
     """Path file STG: /nyc/stg/<service>/<service>_tripdata_<YYYY-MM>.parquet (1 file per bulan)."""
     root = load_config()["hdfs"]["stg_root"]
     return _hdfs(f"{root}/{service}/{service}_tripdata_{month}.parquet")
-printf("")
+
 
 def bronze_dir(service: str, month: str | None = None) -> str:
     """Folder Bronze: /nyc/bronze/<service>[/load_month=<YYYY-MM>].
