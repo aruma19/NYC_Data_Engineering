@@ -174,12 +174,13 @@ services:
     image: nyc-taxi-superset:4.1.1
     environment:
       SUPERSET_SECRET_KEY: "ganti-dengan-random-string-panjang"
+    # Catatan: di YAML folded (>), baris yang indentasinya lebih dalam TIDAK
+    # digabung, jadi perintah create-admin harus ditulis dalam satu baris.
     command: >
       bash -c "superset db upgrade &&
-               (superset fab create-admin --username admin --firstname Admin --lastname User
-                 --email admin@example.com --password admin || true) &&
-               superset init &&
-               superset run -h 0.0.0.0 -p 8088 --with-threads"
+      (superset fab create-admin --username admin --firstname Admin --lastname User --email admin@example.com --password admin || true) &&
+      superset init &&
+      superset run -h 0.0.0.0 -p 8088 --with-threads"
     ports:
       - "8088:8088"
     volumes:

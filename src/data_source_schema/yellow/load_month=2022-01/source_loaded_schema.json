@@ -1,0 +1,22 @@
+{
+  "vendor_id": "string",
+  "pickup_datetime": "timestamp",
+  "dropoff_datetime": "timestamp",
+  "passenger_count": "bigint",
+  "trip_distance": "decimal(38,9)",
+  "rate_code": "string",
+  "store_and_fwd_flag": "string",
+  "payment_type": "string",
+  "fare_amount": "decimal(38,9)",
+  "extra": "decimal(38,9)",
+  "mta_tax": "decimal(38,9)",
+  "tip_amount": "decimal(38,9)",
+  "tolls_amount": "decimal(38,9)",
+  "imp_surcharge": "decimal(38,9)",
+  "airport_fee": "decimal(38,9)",
+  "total_amount": "decimal(38,9)",
+  "pickup_location_id": "string",
+  "dropoff_location_id": "string",
+  "data_file_year": "bigint",
+  "data_file_month": "bigint"
+}

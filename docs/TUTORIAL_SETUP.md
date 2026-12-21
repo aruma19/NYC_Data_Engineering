@@ -216,18 +216,38 @@ docker compose down -v     # stop + HAPUS semua data (HDFS, Postgres). Hati-hati
 ```bash
 docker compose exec postgres psql -U pipeline -d pipeline
 ```
-Di prompt `pipeline=>`:
+Di prompt `pipeline=>`, ketik/tempel **satu perintah per kali**, lalu Enter.
+Perintah yang diawali `\` (seperti `\dt`, `\q`) tidak boleh diberi komentar `--` di baris yang sama: psql akan menganggap sisa baris sebagai argumen.
+
 ```sql
-\dt pipeline_control.*                                          -- daftar tabel
-SELECT run_id, pipeline_name, loading_date, status, source_count,
-       cleansed_count, error_count FROM pipeline_control.run_log;
-SELECT * FROM pipeline_control.v_run_monitoring;                -- volume, rejection rate, durasi
-SELECT * FROM pipeline_control.v_next_loading_date;             -- bulan berikutnya per pipeline
-SELECT * FROM pipeline_control.error_summary;                   -- jumlah error per aturan
-\q                                                              -- keluar
+-- daftar tabel dan view
+\dt pipeline_control.*
+\dv pipeline_control.*
+
+-- riwayat run
+SELECT run_id, pipeline_name, loading_date, status, source_count, cleansed_count, error_count FROM pipeline_control.run_log;
+
+-- volume, rejection rate, durasi
+SELECT * FROM pipeline_control.v_run_monitoring;
+
+-- bulan berikutnya per pipeline
+SELECT * FROM pipeline_control.v_next_loading_date;
+
+-- jumlah error per aturan
+SELECT * FROM pipeline_control.error_summary;
+
+-- keluar
+\q
 ```
 
-### E2. Lewat aplikasi (DBeaver, gratis)
+Tanpa masuk ke prompt psql, satu query juga bisa langsung dijalankan dari terminal Ubuntu:
+```bash
+docker compose exec postgres psql -U pipeline -d pipeline -c "SELECT * FROM pipeline_control.v_run_monitoring;"
+```
+
+### E2. Lewat aplikasi (opsional, DBeaver gratis)
+DBeaver tidak wajib; cara E1 sudah cukup. Alternatif lain: extension **PostgreSQL** (Microsoft) atau **SQLTools** + driver PostgreSQL di VS Code, dengan data koneksi yang sama.
+
 1. Download dari https://dbeaver.io/download dan install di Windows.
 2. **New Database Connection** → **PostgreSQL** → isi host, port, database, user, dan password sesuai tabel di atas → **Test Connection** (DBeaver akan menawarkan download driver; klik setuju) → **Finish**.
 3. Buka `pipeline` → `Schemas` → `pipeline_control` → `Tables` / `Views`.
