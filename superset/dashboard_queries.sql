@@ -98,3 +98,4 @@ FROM nyc_gold.zone_supply_demand_fact f
 JOIN nyc_gold.zone_dim z ON f.zone_key = z.zone_key
 WHERE f.load_month = '2022-01' AND f.service_type = 'yellow'
 GROUP BY z.borough, z.zone_name, f.hour_of_day
+per
