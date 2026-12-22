@@ -118,7 +118,13 @@ services:
     environment:
       SERVICE_NAME: hiveserver2
       IS_RESUME: "true"
+      # Image ini menjalankan Tez dalam "local mode": semua query berjalan di
+      # dalam JVM HiveServer2. Heap default 1 GB habis (OutOfMemoryError) saat
+      # dashboard Superset memuat banyak chart bersamaan. Entrypoint image
+      # menulis -Xmx1G lebih dulu; -Xmx di SERVICE_OPTS datang belakangan
+      # sehingga Java memakai nilai ini.
       SERVICE_OPTS: >-
+        -Xmx3g
         -Dhive.metastore.uris=thrift://hive-metastore:9083
         -Dfs.defaultFS=hdfs://namenode:9000
     ports:
@@ -185,6 +191,8 @@ services:
       - "8088:8088"
     volumes:
       - superset_home:/app/superset_home
+      # Timeout lebih panjang + cache hasil query (lihat file-nya)
+      - ./superset/superset_config.py:/app/pythonpath/superset_config.py:ro
     depends_on:
       - hiveserver2
 
