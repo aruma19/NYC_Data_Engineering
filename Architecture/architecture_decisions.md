@@ -34,7 +34,7 @@ Setiap keputusan ditulis dengan format: **Konteks → Keputusan → Alasan → K
 **Alasan.**
 - Membaca schema dulu membuat extractor tahan terhadap perbedaan nama kolom antar tahun.
 - Streaming mencegah kehabisan RAM pada data jutaan baris.
-- `MAX_ROWS` disediakan untuk development di laptop.
+- `MAX_ROWS` disediakan untuk development di laptop. Sampelnya **tersebar merata**, bukan N baris pertama: BigQuery memakai `ORDER BY FARM_FINGERPRINT(TO_JSON_STRING(t)) LIMIT N`, file TLC memakai sampel sistematis (setiap `total/N` baris). Versi awal yang memakai N baris pertama membuat FHV hanya berisi 1–6 Januari, HV-FHV hanya 1 Januari, dan Yellow didominasi trip bandara, sehingga angka dashboard tidak mewakili sebulan. Kedua cara sampling deterministik, jadi rerun tetap menghasilkan data yang sama (ADR-06).
 
 **Alternatif ditolak.**
 - *BigQuery export ke GCS lalu download*: butuh bucket dan izin tambahan.

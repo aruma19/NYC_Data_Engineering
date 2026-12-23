@@ -122,7 +122,7 @@ GCP_PROJECT_ID=nyc-taxi-pipeline-123456
 # Email tujuan alert. Di lokal semua email masuk ke MailHog, jadi alamat apa pun boleh
 ALERT_EMAIL=emailmu@gmail.com
 
-# Jumlah baris per bulan. 200000 untuk percobaan pertama, 0 = semua (±3 juta untuk Yellow)
+# Jumlah baris per bulan (sampel tersebar merata sebulan penuh). 200000 untuk percobaan, 0 = semua (±2,5 juta Yellow, ±15 juta HV-FHV)
 MAX_ROWS=200000
 
 # Memori Spark. 3g cukup untuk MAX_ROWS=200000; naikkan ke 6g kalau MAX_ROWS=0
@@ -136,7 +136,7 @@ AIRFLOW_UID=50000
 |---|---|---|
 | `GCP_PROJECT_ID` | project yang "membayar" query BigQuery (gratis di sandbox) | `src/ingestion/bigquery_extractor.py` |
 | `ALERT_EMAIL` | penerima email alert | `orchestration/dags/mail_notification_msg.py` |
-| `MAX_ROWS` | batas baris saat development | `src/ingestion/extract_to_stg.py` |
+| `MAX_ROWS` | jumlah sampel per bulan saat development (diambil merata, bukan N baris pertama) | `src/ingestion/bigquery_extractor.py`, `src/ingestion/tlc_downloader.py` |
 | `SPARK_DRIVER_MEMORY` | RAM untuk Spark | `src/common/spark_session.py` |
 | `AIRFLOW_UID` | user ID di container Airflow | `docker-compose.yaml` |
 
@@ -266,6 +266,8 @@ DBeaver tidak wajib; cara E1 sudah cukup. Alternatif lain: extension **PostgreSQ
 | Kontrak schema yang terbentuk | `src/schema_contract/contracts/` (commit file ini ke git) |
 | Query SQL tabel Gold | `docker compose exec hiveserver2 beeline -u jdbc:hive2://localhost:10000 -e "SELECT service_type, COUNT(*) FROM nyc_gold.trip_fact GROUP BY service_type"` |
 | Dashboard (opsional) | `docker compose --profile bi up -d --build`, lalu http://localhost:8088 (`admin`/`admin`) → **Settings → Database Connections → + Database** → pilih **Apache Hive** → URI `hive://hive@hiveserver2:10000/nyc_gold` → gunakan query di `superset/dashboard_queries.sql` |
+| Dashboard 5 Data Health | Superset → **Settings → Database Connections → + Database** → **PostgreSQL** → URI `postgresql://pipeline:pipeline@postgres:5432/pipeline` → gunakan query di `superset/data_health_queries.sql` |
+| Laporan profiling data | `docker compose exec airflow-scheduler python -m src.main profile --service yellow --month 2022-01` → hasil di `data_profiling/md/` (bagian *Catatan analis* tidak tertimpa saat dibuat ulang) |
 
 ---
 
@@ -280,4 +282,5 @@ DBeaver tidak wajib; cara E1 sudah cukup. Alternatif lain: extension **PostgreSQ
 | `schema_contract_gate` gagal | Schema berubah dari baseline. Baca pesannya; kalau perubahannya sah, edit file kontrak di `src/schema_contract/contracts/` lalu **Clear** task |
 | `start_run` gagal: `masih berjalan` | Ada run lain yang belum selesai. Tunggu, atau tunggu 3 jam sampai otomatis ditandai stale |
 | `hive-metastore` restart terus | `docker compose restart hive-metastore` (biasanya Postgres belum siap saat start pertama) |
+| Dashboard Superset timeout / grafik error saat dibuka bersamaan | Hive di sini memakai Tez *local mode* yang tidak bisa menjalankan query paralel. `orchestration/superset/superset_config.py` sudah membuat query antre dan menyimpan cache 24 jam. Pembukaan pertama 15–35 detik itu normal; setelah pipeline dijalankan ulang, pilih **... → Force refresh** di dashboard |
 | Port sudah dipakai (`address already in use`) | Ada aplikasi lain di port itu (misalnya PostgreSQL lokal di 5432). Matikan aplikasinya, atau ubah port kiri di `docker-compose.yaml`, misalnya `"5433:5432"` |

@@ -76,13 +76,20 @@ def build_rules(service: str, month: str) -> list[Rule]:
     if service in ("yellow", "green"):
         hours = _duration_sec() / 3600.0
         rules += [
-            ("passenger_count_valid", _between("passenger_count", 1, r["max_passenger_count"])),
+            # passenger_count & rate_code boleh KOSONG: di data TLC 2022 sekitar 19% trip Yellow
+            # (umumnya trip yang tarifnya dicatat lewat aplikasi/street-hail app) tidak mengisi
+            # kedua kolom ini, padahal tarif, jarak, dan lokasinya lengkap. Kalau diisi, nilainya
+            # tetap harus valid (passenger 0 atau rate code 7 tetap dikarantina).
+            ("passenger_count_valid",
+             F.col("passenger_count").isNull() | _between("passenger_count", 1, r["max_passenger_count"])),
             ("trip_distance_valid", (F.col("trip_distance") > 0) & (F.col("trip_distance") <= r["max_trip_distance"])),
             ("speed_plausible", (F.col("trip_distance") / hours) <= r["max_speed_mph"]),
             ("fare_amount_non_negative", F.col("fare_amount") >= 0),
             ("total_amount_positive", F.col("total_amount") > 0),
-            ("rate_code_valid", F.col("rate_code_id").isin(r["valid_rate_codes"])),
-            ("payment_type_valid", F.col("payment_type").isin(r["valid_payment_types"])),
+            ("rate_code_valid", F.col("rate_code_id").isNull() | F.col("rate_code_id").isin(r["valid_rate_codes"])),
+            # Sama seperti di atas: Green 2022 punya ~10% baris dengan payment_type kosong
+            # (bersamaan dengan passenger/rate_code/trip_type kosong). Di Gold dipetakan ke "Unknown".
+            ("payment_type_valid", F.col("payment_type").isNull() | F.col("payment_type").isin(r["valid_payment_types"])),
         ]
     if service == "green":
         rules += [

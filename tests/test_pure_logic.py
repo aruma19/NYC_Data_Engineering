@@ -84,15 +84,28 @@ def test_schema_contract_identical_passes():
 # ------------------------------------------------------------ BigQuery SQL
 def test_build_query_uses_file_month_columns_when_available():
     sql = build_query("p.d.t", ["a", "b"], "pickup_datetime", "2022-03", True, None)
-    assert "data_file_year = 2022 AND data_file_month = 3" in sql
+    assert "t.data_file_year = 2022 AND t.data_file_month = 3" in sql
     assert "LIMIT" not in sql
 
 
 def test_build_query_falls_back_to_pickup_date_and_limit():
     sql = build_query("p.d.t", ["a"], "pickup_datetime", "2022-12", False, 500)
-    assert "DATE(`pickup_datetime`) >= DATE '2022-12-01'" in sql
+    assert "DATE(t.`pickup_datetime`) >= DATE '2022-12-01'" in sql
     assert "< DATE '2023-01-01'" in sql
     assert sql.endswith("LIMIT 500")
+    # sampel diurutkan menurut hash baris (tersebar merata), bukan N baris pertama
+    assert "ORDER BY FARM_FINGERPRINT(TO_JSON_STRING(t))" in sql
+
+
+def test_sample_indices_spread_evenly_over_whole_file():
+    from src.ingestion.tlc_downloader import sample_indices
+
+    idx = sample_indices(1000, 4)
+    assert idx == [0, 250, 500, 750]
+    assert sample_indices(3, 10) == [0, 1, 2]
+    big = sample_indices(14_000_000, 200_000)
+    assert len(big) == 200_000 and len(set(big)) == 200_000
+    assert big[-1] > 13_900_000  # menjangkau sampai akhir file (akhir bulan)
 
 
 # ------------------------------------------------------------------ config

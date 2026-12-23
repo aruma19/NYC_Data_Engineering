@@ -80,7 +80,7 @@ def test_rules_route_bad_rows_to_quarantine(spark):
         yellow_row(dropoff_datetime=ts(2022, 1, 10, 8, 0)),      # dropoff sebelum pickup
         yellow_row(trip_distance=0.0, fare_amount=1.0),                # jarak 0
         yellow_row(total_amount=-5.0, fare_amount=2.0),                # total negatif
-        yellow_row(passenger_count=None, fare_amount=3.0),             # passenger null
+        yellow_row(passenger_count=0, fare_amount=3.0),                # passenger 0 (kosong boleh, 0 tidak)
         yellow_row(pickup_datetime=ts(2021, 12, 31, 23, 0),      # di luar bulan
                    dropoff_datetime=ts(2021, 12, 31, 23, 30)),
         yellow_row(pickup_location_id="999", fare_amount=4.0),         # lokasi tidak valid
@@ -95,6 +95,14 @@ def test_rules_route_bad_rows_to_quarantine(spark):
         assert counts.get(rule, 0) >= 1, rule
     err = error.first()
     assert err.run_id == "test_run" and err.failed_rules and err.processing_ts is not None
+
+
+def test_empty_passenger_and_rate_code_are_allowed(spark):
+    # ~19% trip Yellow 2022 tidak mengisi kedua kolom ini tapi datanya lengkap -> tetap bersih
+    rows = [yellow_row(passenger_count=None, rate_code=None, payment_type="0"),
+            yellow_row(passenger_count=None, rate_code=None, payment_type=None, fare_amount=8.0)]
+    cleansed, error = split(_classify(spark, rows), "r")
+    assert cleansed.count() == 2 and error.count() == 0
 
 
 def test_exact_duplicates_keep_one_copy(spark):

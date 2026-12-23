@@ -76,18 +76,25 @@ def build_query(table: str, columns: list[str], pickup_col: str, month: str,
         pickup_col     : kolom waktu pickup (dipakai kalau tidak ada data_file_year/month)
         month          : 'YYYY-MM'
         has_file_month : True kalau tabel punya kolom data_file_year & data_file_month
-        max_rows       : LIMIT untuk development (None = semua baris)
+        max_rows       : jumlah sampel untuk development (None = semua baris)
+
+    Sampel (max_rows) diambil ACAK TAPI DETERMINISTIK: baris diurutkan menurut hash
+    isi barisnya lalu diambil N teratas. Kalau hanya "LIMIT N", BigQuery mengembalikan
+    potongan data yang berdekatan (mis. didominasi trip bandara atau tanggal tertentu),
+    jadi angka dashboard tidak mewakili sebulan penuh. Hash membuat sampel tersebar
+    merata, dan hasilnya selalu sama setiap dijalankan ulang (idempotent).
+    Biaya BigQuery tidak berubah: yang ditagih adalah kolom yang dibaca, bukan LIMIT.
     """
     year, mon = map(int, month.split("-"))
     start, end = month_bounds(month)
-    select = ",\n  ".join(f"`{c}`" for c in columns)
+    select = ",\n  ".join(f"t.`{c}`" for c in columns)
     if has_file_month:
-        where = f"data_file_year = {year} AND data_file_month = {mon}"
+        where = f"t.data_file_year = {year} AND t.data_file_month = {mon}"
     else:
-        where = f"DATE(`{pickup_col}`) >= DATE '{start}' AND DATE(`{pickup_col}`) < DATE '{end}'"
-    sql = f"SELECT\n  {select}\nFROM `{table}`\nWHERE {where}"
+        where = f"DATE(t.`{pickup_col}`) >= DATE '{start}' AND DATE(t.`{pickup_col}`) < DATE '{end}'"
+    sql = f"SELECT\n  {select}\nFROM `{table}` AS t\nWHERE {where}"
     if max_rows:
-        sql += f"\nLIMIT {int(max_rows)}"
+        sql += f"\nORDER BY FARM_FINGERPRINT(TO_JSON_STRING(t))\nLIMIT {int(max_rows)}"
     return sql
 
 
