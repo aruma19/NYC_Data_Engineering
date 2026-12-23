@@ -103,7 +103,7 @@ def test_empty_passenger_and_rate_code_are_allowed(spark):
             yellow_row(passenger_count=None, rate_code=None, payment_type=None, fare_amount=8.0)]
     cleansed, error = split(_classify(spark, rows), "r")
     assert cleansed.count() == 2 and error.count() == 0
-printf()
+
 
 def test_exact_duplicates_keep_one_copy(spark):
     classified = _classify(spark, [yellow_row(), yellow_row(), yellow_row()])
